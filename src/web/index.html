@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DiskFlowDetector · 磁盘空间流失检测</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <div class="aurora"></div>
+
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-logo">
+                <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                    <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                    <path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"></path>
+                </svg>
+            </div>
+            <div class="brand-text">
+                <h1>DiskFlowDetector</h1>
+                <span>磁盘空间流失检测</span>
+            </div>
+        </div>
+        <nav class="tabs">
+            <button class="tab active" data-tab="dashboard">仪表盘</button>
+            <button class="tab" data-tab="files">大文件列表</button>
+            <a class="tab" href="/settings">设置</a>
+        </nav>
+        <div class="topbar-right">
+            <button id="scanBtn" class="btn-scan">
+                <span class="scan-dot"></span> 立即扫描
+            </button>
+            <span id="clock" class="clock"></span>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- 仪表盘视图 -->
+        <section id="dashboard" class="view active">
+            <div class="grid-top">
+                <!-- 磁盘环形进度 -->
+                <div class="card glass disk-card">
+                    <h3 class="card-title">磁盘使用率</h3>
+                    <div class="ring-wrap">
+                        <svg class="ring" viewBox="0 0 180 180">
+                            <circle class="ring-bg" cx="90" cy="90" r="78"></circle>
+                            <circle id="ringFg" class="ring-fg" cx="90" cy="90" r="78"></circle>
+                        </svg>
+                        <div class="ring-center">
+                            <span id="diskPercent" class="ring-percent">0%</span>
+                            <span id="diskUsedText" class="ring-sub">- / -</span>
+                        </div>
+                    </div>
+                    <div class="disk-legend">
+                        <div><i class="dot used"></i>已用 <b id="diskUsed">-</b></div>
+                        <div><i class="dot free"></i>剩余 <b id="diskFree">-</b></div>
+                        <div><i class="dot total"></i>总计 <b id="diskTotal">-</b></div>
+                    </div>
+                </div>
+
+                <!-- 统计卡片 -->
+                <div class="stat-grid">
+                    <div class="card glass stat" data-accent="indigo">
+                        <span class="stat-label">监控大文件总数</span>
+                        <span class="stat-value" id="statTotal" data-count="0">0</span>
+                        <span class="stat-foot">已记录的大文件</span>
+                    </div>
+                    <div class="card glass stat" data-accent="cyan">
+                        <span class="stat-label">本周新增</span>
+                        <span class="stat-value" id="statWeek" data-count="0">0</span>
+                        <span class="stat-foot">最近 7 天发现</span>
+                    </div>
+                    <div class="card glass stat" data-accent="amber">
+                        <span class="stat-label">占用总空间</span>
+                        <span class="stat-value" id="statSize">0 B</span>
+                        <span class="stat-foot">大文件累计体积</span>
+                    </div>
+                    <div class="card glass stat" data-accent="emerald">
+                        <span class="stat-label">Top 文件类型</span>
+                        <span class="stat-value sm" id="statTopCat">-</span>
+                        <span class="stat-foot">占用最多的类型</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid-mid">
+                <!-- 趋势图 -->
+                <div class="card glass chart-card">
+                    <div class="card-head">
+                        <h3 class="card-title">新增大文件趋势</h3>
+                        <div class="seg" id="trendSeg">
+                            <button class="seg-btn active" data-period="day">按天</button>
+                            <button class="seg-btn" data-period="week">按周</button>
+                            <button class="seg-btn" data-period="month">按月</button>
+                        </div>
+                    </div>
+                    <div class="chart-box">
+                    <canvas id="trendChart"></canvas>
+                </div>
+                </div>
+
+                <!-- 类型分布 -->
+                <div class="card glass chart-card">
+                    <h3 class="card-title">类型分布</h3>
+                    <div class="pie-wrap">
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                    <div id="categoryLegend" class="cat-legend"></div>
+                </div>
+            </div>
+
+            <!-- Top 大文件预览 -->
+            <div class="card glass">
+                <div class="card-head">
+                    <h3 class="card-title">占用空间最多的文件 (Top 10)</h3>
+                    <button class="link-btn" data-tab="files">查看全部 →</button>
+                </div>
+                <div id="topFiles" class="file-preview"></div>
+            </div>
+        </section>
+
+        <!-- 文件列表视图 -->
+        <section id="files" class="view">
+            <div class="card glass">
+                <div class="card-head">
+                    <h3 class="card-title">全部大文件</h3>
+                    <div class="filters">
+                        <input id="searchInput" class="input" type="text" placeholder="搜索路径...">
+                        <select id="categoryFilter" class="input"></select>
+                        <select id="sortSelect" class="input">
+                            <option value="size">按大小</option>
+                            <option value="first_seen">按发现时间</option>
+                            <option value="path">按路径</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table class="ftable">
+                        <thead>
+                            <tr>
+                                <th>文件名 / 路径</th>
+                                <th>类型</th>
+                                <th>大小</th>
+                                <th>发现时间</th>
+                                <th>来源</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="filesBody"></tbody>
+                    </table>
+                </div>
+                <div class="pager">
+                    <button id="prevPage" class="btn-ghost">上一页</button>
+                    <span id="pageInfo">-</span>
+                    <button id="nextPage" class="btn-ghost">下一页</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div id="toast" class="toast"></div>
+
+    <script src="/static/js/app.js"></script>
+    <script src="/static/js/dashboard.js"></script>
+</body>
+</html>

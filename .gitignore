@@ -1,0 +1,32 @@
+.codebuddy
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+*.egg
+
+# venv / uv
+.venv/
+venv/
+.uv/
+
+# 数据库与运行数据
+data/
+# 用户运行时配置（保留默认 config/config.yaml）
+*.local.yaml
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# macOS
+.DS_Store
+
+# py2app
+build_scripts/build/
+build_scripts/dist/
