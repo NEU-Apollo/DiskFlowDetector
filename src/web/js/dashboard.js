@@ -5,7 +5,7 @@ let categoryChart = null;
 let currentPeriod = 'day';
 
 // 文件列表状态
-const fileState = { page: 0, limit: 20, search: '', category: '', sort_by: 'size' };
+const fileState = { page: 0, limit: 20, search: '', category: '', sort_by: 'size', include_ignored: true };
 
 /* ---------- 标签切换 ---------- */
 function setupTabs() {
@@ -203,6 +203,7 @@ async function loadFiles() {
     const q = new URLSearchParams({
         search: fileState.search, category: fileState.category,
         sort_by: fileState.sort_by, order: 'desc',
+        include_ignored: fileState.include_ignored,
         limit: fileState.limit, offset: fileState.page * fileState.limit,
     });
     if (!fileState.category) q.delete('category');
@@ -213,9 +214,9 @@ async function loadFiles() {
         body.innerHTML = '<tr><td colspan="6"><div class="empty">没有匹配的大文件</div></td></tr>';
     } else {
         body.innerHTML = data.items.map((f) => `
-            <tr>
+            <tr class="${f.ignored ? 'row-ignored' : ''}">
                 <td class="td-name" title="${f.path}">
-                    <div class="n">${baseName(f.path)}</div>
+                    <div class="n">${baseName(f.path)}${f.ignored ? '<span class="tag-ignored">已忽略</span>' : ''}</div>
                     <div class="p">${f.path}</div>
                 </td>
                 <td><span class="badge">${f.category}</span></td>
@@ -223,14 +224,14 @@ async function loadFiles() {
                 <td>${fmtTime(f.first_seen)}</td>
                 <td><span class="badge ${f.discovered_by === 'fsevents' ? 'fs' : ''}">${f.discovered_by === 'fsevents' ? '实时' : '扫描'}</span></td>
                 <td>
-                    <button class="icon-btn ignore" title="忽略" data-ignore="${f.id}">🚫</button>
+                    <button class="icon-btn ignore" title="${f.ignored ? '取消忽略' : '忽略'}" data-ignore="${f.id}" data-state="${f.ignored ? 1 : 0}">${f.ignored ? '↩' : '🚫'}</button>
                     <button class="icon-btn" title="删除记录" data-del="${f.id}">🗑</button>
                 </td>
             </tr>`).join('');
         body.querySelectorAll('[data-del]').forEach((b) =>
             b.addEventListener('click', () => removeFile(b.dataset.del)));
         body.querySelectorAll('[data-ignore]').forEach((b) =>
-            b.addEventListener('click', () => ignoreFile(b.dataset.ignore)));
+            b.addEventListener('click', () => toggleIgnore(b.dataset.ignore, b.dataset.state === '1')));
     }
     const totalPages = Math.max(1, Math.ceil(data.total / fileState.limit));
     document.getElementById('pageInfo').textContent =
@@ -243,9 +244,13 @@ async function removeFile(id) {
     try { await API.del('/files/' + id); toast('已删除记录', 'ok'); loadFiles(); refreshDashboard(); }
     catch (e) { toast('删除失败', 'err'); }
 }
-async function ignoreFile(id) {
-    try { await API.post(`/files/${id}/ignore?ignored=true`); toast('已忽略', 'ok'); loadFiles(); refreshDashboard(); }
-    catch (e) { toast('操作失败', 'err'); }
+async function toggleIgnore(id, currentlyIgnored) {
+    const next = !currentlyIgnored;
+    try {
+        await API.post(`/files/${id}/ignore?ignored=${next}`);
+        toast(next ? '已忽略' : '已取消忽略', 'ok');
+        loadFiles(); refreshDashboard();
+    } catch (e) { toast('操作失败', 'err'); }
 }
 
 /* ---------- 分类下拉填充 ---------- */
@@ -316,10 +321,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('sortSelect').addEventListener('change', (e) => {
         fileState.sort_by = e.target.value; fileState.page = 0; loadFiles();
     });
+    document.getElementById('toggleIgnored').addEventListener('change', (e) => {
+        fileState.include_ignored = e.target.checked; fileState.page = 0; loadFiles();
+    });
     document.getElementById('prevPage').addEventListener('click', () => { if (fileState.page > 0) { fileState.page--; loadFiles(); } });
     document.getElementById('nextPage').addEventListener('click', () => { fileState.page++; loadFiles(); });
 
     await refreshAll();
+
+    // 支持从其它页面（如设置页）通过 ?view=files 直接打开大文件列表视图
+    if (new URLSearchParams(location.search).get('view') === 'files') {
+        switchToFiles();
+    }
+
     // 每 30 秒自动刷新仪表盘
     setInterval(refreshDashboard, 30000);
 });
