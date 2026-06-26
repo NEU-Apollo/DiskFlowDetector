@@ -327,12 +327,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('prevPage').addEventListener('click', () => { if (fileState.page > 0) { fileState.page--; loadFiles(); } });
     document.getElementById('nextPage').addEventListener('click', () => { fileState.page++; loadFiles(); });
 
-    await refreshAll();
-
-    // 支持从其它页面（如设置页）通过 ?view=files 直接打开大文件列表视图
+    // 支持从其它页面（如设置页）通过 ?view=files 直接打开大文件列表视图。
+    // 必须在任何 await 之前完成视图切换，否则 refreshAll 的网络等待期间会先
+    // 显示默认的仪表盘，await 结束后才跳到列表，造成「先闪一下仪表盘」的观感。
     if (new URLSearchParams(location.search).get('view') === 'files') {
         switchToFiles();
     }
+
+    await refreshAll();
 
     // 每 30 秒自动刷新仪表盘；若正停留在大文件列表视图，也一并刷新列表，
     // 这样文件被删除/新增后无需手动切换标签即可看到变化。
