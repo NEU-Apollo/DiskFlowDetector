@@ -16,9 +16,13 @@ from fastapi.staticfiles import StaticFiles
 from .routes import router
 from ..config import Settings, get_settings
 from ..storage import Database, LargeFileDAO
+from ..utils.paths import resource_dir, is_frozen
 
-_ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-_WEB_DIR = os.path.join(_ROOT_DIR, "src", "web")
+# 静态资源目录：打包模式在 .app/Contents/Resources/web，开发模式在 src/web
+if is_frozen():
+    _WEB_DIR = os.path.join(resource_dir(), "web")
+else:
+    _WEB_DIR = os.path.join(resource_dir(), "src", "web")
 
 
 def create_app(settings: Settings, dao: LargeFileDAO, scheduler=None) -> FastAPI:

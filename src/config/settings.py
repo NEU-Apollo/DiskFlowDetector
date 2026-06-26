@@ -13,9 +13,17 @@ from typing import List
 
 import yaml
 
-# 项目根目录（src 的上一级）
-_ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-_DEFAULT_CONFIG_PATH = os.path.join(_ROOT_DIR, "config", "config.yaml")
+from ..utils.paths import resource_dir, user_data_dir, is_frozen
+
+# 配置文件路径：
+#   打包模式 → 写到用户可写目录（.app 包内只读），首次运行从内置默认配置播种；
+#   开发模式 → 直接读写项目根 config/config.yaml。
+if is_frozen():
+    _DEFAULT_CONFIG_PATH = os.path.join(user_data_dir(), "config.yaml")
+    _BUNDLED_CONFIG_PATH = os.path.join(resource_dir(), "config", "config.yaml")
+else:
+    _DEFAULT_CONFIG_PATH = os.path.join(resource_dir(), "config", "config.yaml")
+    _BUNDLED_CONFIG_PATH = _DEFAULT_CONFIG_PATH
 
 _DEFAULT_EXCLUDES = [
     "/System", "/private/var", "/Library", "/usr", "/bin",
@@ -41,10 +49,17 @@ class Settings:
     # ---------- 加载 / 保存 ----------
     @classmethod
     def load(cls, path: str = _DEFAULT_CONFIG_PATH) -> "Settings":
-        """从 YAML 文件加载配置，缺省字段使用默认值。"""
+        """从 YAML 文件加载配置，缺省字段使用默认值。
+
+        打包模式下若用户配置尚不存在（首次运行），回退读取 .app 内置的默认
+        配置作为初始值；但最终 _path 仍指向用户可写路径，后续保存写到用户目录。
+        """
         data = {}
-        if os.path.exists(path):
-            with open(path, "r", encoding="utf-8") as fp:
+        read_path = path
+        if not os.path.exists(read_path) and os.path.exists(_BUNDLED_CONFIG_PATH):
+            read_path = _BUNDLED_CONFIG_PATH
+        if os.path.exists(read_path):
+            with open(read_path, "r", encoding="utf-8") as fp:
                 data = yaml.safe_load(fp) or {}
         inst = cls(
             threshold_bytes=int(data.get("threshold_bytes", 5 * 1024 ** 3)),

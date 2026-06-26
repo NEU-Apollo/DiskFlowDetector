@@ -9,9 +9,15 @@ import os
 import sqlite3
 import threading
 
-# 数据库默认路径：项目根 data/diskflow.db
-_ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-_DEFAULT_DB_PATH = os.path.join(_ROOT_DIR, "data", "diskflow.db")
+from ..utils.paths import resource_dir, user_data_dir, is_frozen
+
+# 数据库默认路径：
+#   打包模式 → 用户可写目录（.app 包内只读，不能写库）
+#   开发模式 → 项目根 data/diskflow.db
+if is_frozen():
+    _DEFAULT_DB_PATH = os.path.join(user_data_dir(), "diskflow.db")
+else:
+    _DEFAULT_DB_PATH = os.path.join(resource_dir(), "data", "diskflow.db")
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS large_files (

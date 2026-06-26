@@ -5,6 +5,8 @@ cd "$(dirname "$0")/.."
 
 echo ">> 准备打包环境..."
 uv pip install -e ".[build]"
+# 强制锁定 setuptools<80：保留 pkg_resources 与 easy_install，py2app 0.28.x 在 3.9 上需要
+uv pip install "setuptools<80"
 
 echo ">> 清理旧构建..."
 rm -rf build_scripts/build build_scripts/dist

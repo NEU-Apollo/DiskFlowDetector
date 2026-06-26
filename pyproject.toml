@@ -20,6 +20,12 @@ dev = [
 ]
 build = [
     "py2app>=0.28.0",
+    # py2app 0.28.x 在 Python 3.9 上对 setuptools 有两处依赖：
+    #   1) pkg_resources（setuptools 81+ 移除）
+    #   2) easy_install / install 旧命令（setuptools 80+ 移除）
+    # 因此必须钉到 <80，否则分别报 "No module named 'pkg_resources'"
+    # 或 "install_requires is no longer supported"。
+    "setuptools<80",
 ]
 
 [project.scripts]
