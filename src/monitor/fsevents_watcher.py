@@ -75,8 +75,14 @@ class _LargeFileHandler(FileSystemEventHandler):
             self._handle(event.src_path)
 
     def on_moved(self, event):
+        if event.is_directory:
+            return
+        # 源路径的文件已移走（在访达里「删除」=移到废纸篓，FSEvents 报告为 move 事件），
+        # 原位置已不存在该文件，将其记录标记为已删除。
+        self.dao.mark_deleted(event.src_path)
+        # 若移动到的新位置仍是未被排除的大文件，则按新路径记录。
         dest = getattr(event, "dest_path", None)
-        if dest and not event.is_directory:
+        if dest:
             self._handle(dest)
 
     def on_deleted(self, event):

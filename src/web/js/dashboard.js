@@ -334,6 +334,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         switchToFiles();
     }
 
-    // 每 30 秒自动刷新仪表盘
-    setInterval(refreshDashboard, 30000);
+    // 每 30 秒自动刷新仪表盘；若正停留在大文件列表视图，也一并刷新列表，
+    // 这样文件被删除/新增后无需手动切换标签即可看到变化。
+    setInterval(() => {
+        refreshDashboard();
+        if (document.getElementById('files').classList.contains('active')) loadFiles();
+    }, 30000);
 });
